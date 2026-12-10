@@ -4,6 +4,7 @@ on:
     branches: [ release ]
   pull_request:
     branches: [ release ]
+
 jobs:
   verify-release:
     runs-on: ubuntu-latest
@@ -12,5 +13,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: cd server && npm ci && npm test --if-present
-      - run: cd client && npm ci && npm run build
+          cache: 'npm'
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - name: Backend Lint & Test Suite
+        run: cd server && npm ci && npm run lint && npm test
+      - name: Production Server & Night 0 Smoke Verification
+        run: |
+          cd server
+          PORT=5055 DATA_DIR=/tmp/nw-staging-data LOG_LEVEL=error node src/server.js &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5055/health | grep -q '"ok"'; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:5055/health
+          curl -fsS -X POST http://127.0.0.1:5055/api/night0/run | grep -q '"passed":true'
+      - name: Frontend Production Build Check (Vercel-ready)
+        run: cd client && npm ci && npm run build && test -f dist/index.html
