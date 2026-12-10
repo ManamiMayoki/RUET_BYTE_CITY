@@ -1,10 +1,17 @@
 const STORAGE_KEY = 'nw_api_base_url';
 
+function normalizeBaseUrl(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/api$/i, '');
+}
+
 export function getDefaultApiBase() {
   const saved = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) : null;
-  if (saved) return saved.replace(/\/+$/, '');
+  if (saved) return normalizeBaseUrl(saved);
   if (import.meta.env.VITE_API_URL) {
-    return String(import.meta.env.VITE_API_URL).replace(/\/+$/, '');
+    return normalizeBaseUrl(import.meta.env.VITE_API_URL);
   }
   if (import.meta.env.DEV) {
     return '';
@@ -21,7 +28,7 @@ export function getDefaultApiBase() {
 
 export function setApiBaseOverride(url) {
   if (typeof window === 'undefined') return;
-  const cleaned = String(url || '').trim().replace(/\/+$/, '');
+  const cleaned = normalizeBaseUrl(url);
   if (!cleaned) {
     window.localStorage.removeItem(STORAGE_KEY);
   } else {
