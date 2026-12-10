@@ -17,8 +17,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor: ['react', 'react-dom', 'lucide-react'],
-          visual: ['three', 'gsap']
+          vendor: ['react', 'react-dom', 'lucide-react', 'gsap']
         }
       }
     }

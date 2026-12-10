@@ -12,16 +12,39 @@ export const TRANSLATIONS = {
       sandbox: 'Raw /decide Sandbox'
     },
     status: {
-      online: 'Engine Online (200 OK)',
-      offline: 'Engine Unreachable',
+      online: 'Engine Online',
+      offline: 'Engine Offline',
       syncing: 'Syncing...',
-      refresh: 'Refresh State',
-      editUrl: 'Edit',
-      save: 'Save',
-      apiEndpoint: 'API Base',
-      sameOrigin: 'same-origin',
-      sceneLabel: '3D Sentinel Telemetry',
-      sceneSub: 'Interactive Byte City Risk Horizon'
+      refresh: 'Refresh',
+      connectUrl: 'Backend URL',
+      save: 'Connect',
+      howToUse: 'How to Use'
+    },
+    guide: {
+      title: 'Quick Guide — How to Use Night Watch',
+      close: 'Hide',
+      steps: [
+        {
+          num: 'Step 1 · Night 0 Test',
+          title: 'Verify Night 0 (P-03)',
+          desc: 'Open "Night 0 & Scenarios" and click "Load & Run Night 0 (P-03)" to verify out-of-order events, rules updates, and exact facts.'
+        },
+        {
+          num: 'Step 2 · Ruleset Studio',
+          title: 'Write & Compile English Rules',
+          desc: 'Create or edit fraud rules in plain English, click "Compile Preview" to inspect the AST, or push a live RULES_UPDATE to any session.'
+        },
+        {
+          num: 'Step 3 · Live Nights',
+          title: 'Manage Sessions & Holds',
+          desc: 'Start a night in "Live Nights & Ledger", send transactions, watch balances update, and resolve open holds as LEGIT or FRAUD.'
+        },
+        {
+          num: 'Step 4 · API Sandbox',
+          title: 'Test Raw POST /decide',
+          desc: 'Use "Raw /decide Sandbox" to send any raw JSON event directly to the engine and inspect HTTP 200, 400, 409, or 422 responses.'
+        }
+      ]
     },
     tabs: {
       sessions: {
@@ -204,16 +227,39 @@ export const TRANSLATIONS = {
       sandbox: 'র /decide স্যান্ডবক্স'
     },
     status: {
-      online: 'ইঞ্জিন সচল (200 OK)',
-      offline: 'ইঞ্জিন সংযোগ বিচ্ছিন্ন',
+      online: 'ইঞ্জিন সচল',
+      offline: 'ইঞ্জিন অফলাইন',
       syncing: 'সিঙ্ক হচ্ছে...',
-      refresh: 'রিফ্রেশ করুন',
-      editUrl: 'পরিবর্তন',
-      save: 'সংরক্ষণ',
-      apiEndpoint: 'API বেস',
-      sameOrigin: 'একই অরিজিন',
-      sceneLabel: '৩ডি সেন্টিনেল টেলিমেট্রি',
-      sceneSub: 'ইন্টারেক্টিভ বাইট সিটি রিস্ক হরাইজন'
+      refresh: 'রিফ্রেশ',
+      connectUrl: 'ব্যাকএন্ড URL',
+      save: 'সংযোগ দিন',
+      howToUse: 'ব্যবহারবিধি'
+    },
+    guide: {
+      title: 'সহজ ব্যবহারবিধি — নাইট ওয়াচ কীভাবে ব্যবহার করবেন',
+      close: 'বন্ধ করুন',
+      steps: [
+        {
+          num: 'ধাপ ১ · নাইট ০ যাচাই',
+          title: 'Night 0 (P-03) রান করুন',
+          desc: '"নাইট ০ ও সিনারিও" ট্যাবে গিয়ে "নাইট ০ (P-03) চালান ও যাচাই করুন" বাটনে ক্লিক করে সব ফলাফল মিলিয়ে দেখুন।'
+        },
+        {
+          num: 'ধাপ ২ · রুলসেট স্টুডিও',
+          title: 'ইংরেজি রুল তৈরি ও কম্পাইল',
+          desc: '"রুলসেট স্টুডিও"-তে ইংরেজিতে ফ্রড রুল লিখুন বা এডিট করুন, "কম্পাইল প্রিভিউ" দেখুন এবং লাইভ সেশনে পুশ করুন।'
+        },
+        {
+          num: 'ধাপ ৩ · লাইভ নাইটস',
+          title: 'সেশন, ব্যালেন্স ও হোল্ড',
+          desc: '"লাইভ নাইট ও লেজার"-এ নতুন সেশন চালু করুন, ট্রানজ্যাকশন পাঠান এবং হোল্ড হলে LEGIT বা FRAUD সিদ্ধান্ত দিন।'
+        },
+        {
+          num: 'ধাপ ৪ · এপিআই স্যান্ডবক্স',
+          title: 'সরাসরি POST /decide পরীক্ষা',
+          desc: '"র /decide স্যান্ডবক্স"-এ যেকোনো JSON ইভেন্ট সরাসরি পাঠিয়ে HTTP 200, 400, 409 বা 422 রেসপন্স দেখুন।'
+        }
+      ]
     },
     tabs: {
       sessions: {

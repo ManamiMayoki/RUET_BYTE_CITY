@@ -5,8 +5,7 @@ import {
   BookOpen,
   PlayCircle,
   Terminal,
-  RefreshCw,
-  Server
+  RefreshCw
 } from 'lucide-react';
 import { getDefaultApiBase, setApiBaseOverride } from '../services/api';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -19,20 +18,18 @@ export function NavbarSidebar({
   onRefresh
 }) {
   const { t } = useLanguage();
-  const [editingBase, setEditingBase] = useState(false);
   const [baseDraft, setBaseDraft] = useState(getDefaultApiBase());
 
   const navItems = [
+    { id: 'scenarios', label: t('nav.scenarios'), icon: PlayCircle },
     { id: 'sessions', label: t('nav.sessions'), icon: Activity },
     { id: 'rulesets', label: t('nav.rulesets'), icon: BookOpen },
-    { id: 'scenarios', label: t('nav.scenarios'), icon: PlayCircle },
     { id: 'sandbox', label: t('nav.sandbox'), icon: Terminal }
   ];
 
   const saveBase = (e) => {
     e.preventDefault();
     setApiBaseOverride(baseDraft);
-    setEditingBase(false);
     onRefresh();
   };
 
@@ -72,32 +69,22 @@ export function NavbarSidebar({
           <span>{health.online ? t('status.online') : t('status.offline')}</span>
         </div>
 
-        <div className="row-between" style={{ color: 'var(--text-secondary)' }}>
-          <span>
-            <Server size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            <span className="mono">{getDefaultApiBase() || t('status.sameOrigin')}</span>
-          </span>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setEditingBase((v) => !v)}
-            title="Configure Backend Base URL"
-          >
-            {t('status.editUrl')}
-          </button>
-        </div>
-
-        {editingBase && (
-          <form onSubmit={saveBase} style={{ display: 'flex', gap: 6 }}>
-            <input
-              className="input"
-              value={baseDraft}
-              onChange={(e) => setBaseDraft(e.target.value)}
-              placeholder="https://your-render-api.onrender.com"
-            />
-            <button type="submit" className="btn btn-sm btn-primary">
-              {t('status.save')}
-            </button>
+        {!health.online && (
+          <form onSubmit={saveBase} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <label style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+              {t('status.connectUrl')}
+            </label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                className="input"
+                value={baseDraft}
+                onChange={(e) => setBaseDraft(e.target.value)}
+                placeholder="https://your-api.onrender.com"
+              />
+              <button type="submit" className="btn btn-sm btn-primary">
+                {t('status.save')}
+              </button>
+            </div>
           </form>
         )}
 

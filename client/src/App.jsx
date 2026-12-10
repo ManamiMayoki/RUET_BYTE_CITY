@@ -1,18 +1,19 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { X, Languages } from 'lucide-react';
+import { X, Languages, HelpCircle } from 'lucide-react';
 import { useNightWatchData } from './hooks/useNightWatchData';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { NavbarSidebar } from './components/NavbarSidebar';
-import { NightWatchScene } from './components/NightWatchScene';
 import { SessionsWorkspace } from './pages/SessionsWorkspace';
 import { RulesetsStudio } from './pages/RulesetsStudio';
 import { ScenariosRunner } from './pages/ScenariosRunner';
 import { ApiSandbox } from './pages/ApiSandbox';
+import { TRANSLATIONS } from './i18n/translations';
 
 function AppShell() {
   const { lang, setLang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState('scenarios');
+  const [showGuide, setShowGuide] = useState(false);
   const [toast, setToast] = useState(null);
   const contentRef = useRef(null);
   const toastRef = useRef(null);
@@ -33,7 +34,6 @@ function AppShell() {
     setToast({ type, message, id: Date.now() });
   }, []);
 
-  // GSAP subtle entrance animation on tab transition
   useEffect(() => {
     const el = contentRef.current;
     if (!el) return;
@@ -47,7 +47,7 @@ function AppShell() {
       gsap.fromTo(
         '.gsap-enter',
         { opacity: 0, y: 10 },
-        { opacity: 1, y: 0, duration: 0.3, stagger: 0.04, ease: 'power2.out', clearProps: 'transform' }
+        { opacity: 1, y: 0, duration: 0.28, stagger: 0.04, ease: 'power2.out', clearProps: 'transform' }
       );
     }, el);
     return () => ctx.revert();
@@ -58,15 +58,11 @@ function AppShell() {
     gsap.fromTo(
       toastRef.current,
       { opacity: 0, y: -8 },
-      { opacity: 1, y: 0, duration: 0.25, ease: 'power2.out' }
+      { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
     );
   }, [toast]);
 
-  const openHoldsCount = sessions.reduce(
-    (sum, s) => sum + (s.openHolds || []).filter((h) => !h.resolved).length,
-    0
-  );
-  const frozenCount = sessions.reduce((sum, s) => sum + (s.frozenAccounts || []).length, 0);
+  const guideSteps = (TRANSLATIONS[lang] || TRANSLATIONS.en).guide.steps;
 
   return (
     <div className="app-shell">
@@ -90,6 +86,14 @@ function AppShell() {
           </div>
           <div className="topbar-actions">
             {loading && <span className="badge badge-ack">{t('status.syncing')}</span>}
+            <button
+              type="button"
+              className={`btn btn-sm ${showGuide ? 'btn-primary' : ''}`}
+              onClick={() => setShowGuide((v) => !v)}
+            >
+              <HelpCircle size={14} />
+              {t('status.howToUse')}
+            </button>
             <div className="lang-toggle" role="group" aria-label="Language toggle">
               <Languages size={14} style={{ marginLeft: 7, marginRight: 3, color: 'var(--text-secondary)' }} />
               <button
@@ -111,29 +115,27 @@ function AppShell() {
         </header>
 
         <div className="content-wrap" ref={contentRef}>
-          <div className="nw-scene-banner gsap-enter">
-            <NightWatchScene
-              online={health.online}
-              activeNights={sessions.length}
-              openHolds={openHoldsCount}
-              frozenCount={frozenCount}
-            />
-            <div className="nw-scene-overlay">
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent-amber)' }}>
-                  {t('status.sceneLabel')}
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>
-                  {t('status.sceneSub')}
-                </div>
+          {showGuide && (
+            <div className="panel gsap-enter">
+              <div className="panel-header">
+                <h3 className="panel-title">{t('guide.title')}</h3>
+                <button type="button" className="btn btn-sm" onClick={() => setShowGuide(false)}>
+                  {t('guide.close')}
+                </button>
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <span className="badge badge-ack">{t('kpi.activeNights')}: {sessions.length}</span>
-                <span className="badge badge-hold">{t('kpi.openHolds')}: {openHoldsCount}</span>
-                <span className="badge badge-decline">{t('kpi.frozenAccounts')}: {frozenCount}</span>
+              <div className="panel-body guide-grid">
+                {guideSteps.map((st, idx) => (
+                  <div key={idx} className="guide-step">
+                    <div className="guide-step-num">{st.num}</div>
+                    <strong style={{ fontSize: 13 }}>{st.title}</strong>
+                    <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
+                      {st.desc}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
+          )}
 
           {error && (
             <div className="alert alert-error">

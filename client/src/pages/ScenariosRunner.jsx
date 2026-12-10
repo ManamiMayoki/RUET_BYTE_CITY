@@ -381,16 +381,10 @@ export function ScenariosRunner({ scenarios, onRefresh, notify }) {
                       {t('scenarios.wavesLabel')}{' '}
                       <strong className="mono">
                         {(activeScenario.waves || []).length > 0
-                          ? JSON.stringify(activeScenario.waves)
+                          ? `${activeScenario.waves.length} OOO`
                           : t('scenarios.sequential')}
                       </strong>
                     </span>
-                    {activeScenario.saved_reference !== null && (
-                      <span>
-                        {t('scenarios.savedRefLabel')}{' '}
-                        <strong className="mono">{activeScenario.saved_reference} ৳</strong>
-                      </span>
-                    )}
                   </div>
                 </div>
               </div>
