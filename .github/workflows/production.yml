@@ -2,6 +2,7 @@ name: Production Build & Deploy
 on:
   push:
     branches: [ production ]
+  workflow_dispatch:
 
 jobs:
   verify-and-docker:
@@ -15,8 +16,20 @@ jobs:
           cache-dependency-path: |
             server/package-lock.json
             client/package-lock.json
-      - name: Run Backend Tests
+      - name: Run Backend Lint & Tests
         run: cd server && npm ci && npm run lint && npm test
+      - name: Run Problem Set Night 0 & Postman/Newman Verification
+        env:
+          POSTMAN_ENV_JSON: ${{ secrets.POSTMAN_ENV_JSON }}
+          FORCE_LOCAL_SERVER: "true"
+        run: cd server && npm run test:postman
+      - name: Upload Newman Production Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report-production
+          path: reports/
+          if-no-files-found: ignore
       - name: Build Frontend Bundle
         run: cd client && npm ci && npm run build
       - name: Set up Docker Buildx
@@ -52,4 +65,14 @@ jobs:
             npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
           else
             echo "VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID secrets not set; skipping CLI deploy (use Vercel Git integration on production branch with rootDir=client)."
+          fi
+      - name: Run Newman Against Uploaded Environment / Live URL (if configured)
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          POSTMAN_ENV_JSON: ${{ secrets.POSTMAN_ENV_JSON }}
+        run: |
+          if [ -n "$API_BASE_URL" ] || [ -n "$POSTMAN_ENV_JSON" ] || [ -f "postman/custom.postman_environment.json" ]; then
+            cd server && npm ci && npm run test:postman
+          else
+            echo "No live API_BASE_URL or custom Postman environment configured; local verification already passed."
           fi

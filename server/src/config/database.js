@@ -62,14 +62,26 @@ class JsonDatabase {
   }
 
   async flush() {
-    this.writeQueue = this.writeQueue.then(async () => {
-      await fsp.mkdir(this.dataDir, { recursive: true });
-      const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
-      const payload = JSON.stringify(this.state, null, 2);
-      await fsp.writeFile(tmpPath, payload, 'utf8');
-      await fsp.rename(tmpPath, this.filePath);
+    if (this.pendingFlush) {
+      this.needsSecondFlush = true;
+      return this.pendingFlush;
+    }
+    this.pendingFlush = (async () => {
+      do {
+        this.needsSecondFlush = false;
+        this.writeQueue = this.writeQueue.then(async () => {
+          await fsp.mkdir(this.dataDir, { recursive: true });
+          const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
+          const payload = JSON.stringify(this.state, null, 2);
+          await fsp.writeFile(tmpPath, payload, 'utf8');
+          await fsp.rename(tmpPath, this.filePath);
+        });
+        await this.writeQueue;
+      } while (this.needsSecondFlush);
+    })().finally(() => {
+      this.pendingFlush = null;
     });
-    return this.writeQueue;
+    return this.pendingFlush;
   }
 
   /**

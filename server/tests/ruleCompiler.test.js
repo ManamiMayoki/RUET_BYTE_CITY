@@ -153,6 +153,22 @@ describe('Rule Compiler — Rule Language §1.7 & §2', () => {
       text: 'If the number of earlier transfers or MFS cash-outs of the same device whose event.amount is at least 10000 in the 60 minutes before this event is 2 or more, then decline it as an account takeover, freeze the account, and don\'t check any further rules.'
     });
     assert.deepEqual(rDevBig.when, { fact: 'f.dev_big_60m', op: 'gte', value: 2 });
+
+    const rDevPeople = compileRule({
+      id: 'R-DP60',
+      priority: 5,
+      enabled: true,
+      text: 'If the number of different customers among the earlier logins or transfers of the same device in the 60 minutes before this event is 3 or more, then hold it for the analysts as mule activity, and keep checking the rest.'
+    });
+    assert.deepEqual(rDevPeople.when, { fact: 'f.dev_people_60m', op: 'gte', value: 3 });
+
+    const rCustDevices = compileRule({
+      id: 'R-DC60',
+      priority: 6,
+      enabled: true,
+      text: 'If the number of different devices among the earlier logins of the same customer in the 60 minutes before this event is 3 or more, then hold it for the analysts as an account takeover, and keep checking the rest.'
+    });
+    assert.deepEqual(rCustDevices.when, { fact: 'f.devices_60m', op: 'gte', value: 3 });
   });
 
   it('maps undefined facts and undefined windows to __unknown__ rather than throwing 422', () => {
