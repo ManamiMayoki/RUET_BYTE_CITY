@@ -4,6 +4,11 @@ Full-stack solution for the **RUET CSE Fest 2K27 · BYTECITY AI Hackathon (Missi
 
 Night Watch is a real-time banking fraud decision engine and interactive operations workspace that parses natural-English fraud rules into executable ASTs, restores out-of-order event streams, enforces real-time ledger & hold mechanics across concurrent sessions, and provides full CRUD management through a bilingual (**English / বাংলা**) web interface.
 
+### Live Deployment
+- **Frontend (Vercel):** https://ruet-byte-city.vercel.app
+- **Backend REST API (Render):** https://ruet-byte-city.onrender.com/api
+- **Backend Engine Endpoints (`/health`, `/decide`):** https://ruet-byte-city.onrender.com/health · https://ruet-byte-city.onrender.com/decide
+
 ---
 
 ## Key Capabilities
@@ -153,10 +158,10 @@ To test against a deployed environment in Postman Desktop, import `postman/Night
 | `production` | Live deployment branch | Full backend & Newman verification, Vite build, `docker compose build`, optional Render/Vercel deploy hooks |
 
 ### Deploying to Render (Backend) & Vercel (Frontend)
-- **Render:** Use `render.yaml` (`rootDir: server`, `buildCommand: npm ci --omit=dev`, `startCommand: node src/server.js`, `healthCheckPath: /health`) linked to the `production` branch.
-- **Vercel:** Connect the repository with **Root Directory** set to `client` (configured via `client/vercel.json`) tracking the `production` branch, and set environment variable:
+- **Render:** Live at `https://ruet-byte-city.onrender.com` (REST CRUD at `https://ruet-byte-city.onrender.com/api`). Configured via `render.yaml` (`rootDir: server`, `buildCommand: npm ci --omit=dev`, `startCommand: node src/server.js`, `healthCheckPath: /health`) linked to the `production` branch.
+- **Vercel:** Live at `https://ruet-byte-city.vercel.app`. Connect the repository with **Root Directory** set to `client` (configured via `client/vercel.json`) tracking the `production` branch, and set environment variable:
   ```env
-  VITE_API_URL=https://your-render-service.onrender.com
+  VITE_API_URL=https://ruet-byte-city.onrender.com
   ```
 - **GitHub Actions Optional Secrets & Variables:**
   - `POSTMAN_ENV_JSON` (Secret) or commit `postman/custom.postman_environment.json` to run Newman with your custom Postman environment.
