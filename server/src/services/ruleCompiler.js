@@ -378,7 +378,7 @@ function resolveFactPhrase(phraseRaw, strings, descriptors) {
   const winMatch = text.match(/(?:in|over|during|within)\s+(?:the\s+)?(?:last|past)?\s*(\d+)\s+minutes?(?:\s+before\s+this(?:\s+(?:one|event))?)?/);
   const windowMins = winMatch ? Number(winMatch[1]) : null;
   const includesCurrent =
-    /\b(?:current\s+event\s+(?:also\s+)?counts|including\s+(?:this|the\s+current)\s+(?:one|event)|this\s+(?:one|event)\s+(?:also\s+)?counts)\b/.test(
+    /\b(?:current\s+event\s+(?:also\s+)?counts|including\s+(?:this|the\s+current)\b|this\s+(?:one|event|transfer|payment|cash-?out)\s+(?:also\s+)?counts)\b/.test(
       text
     );
   const excludesCurrent =
@@ -418,18 +418,21 @@ function resolveFactPhrase(phraseRaw, strings, descriptors) {
     return 'f.new_device';
   }
 
-  // 3. Distinct counts
+  // 3. Distinct counts (disambiguate the counted entity explicitly!)
   if (/\b(?:number\s+of\s+)?(?:different|distinct|unique)\b/.test(text)) {
-    if (/\bagents?\b|\bagent_id\b/.test(text)) {
+    const distinctTarget = text.match(/\b(?:different|distinct|unique)\s+(?:values\s+of\s+(?:event\.)?)?([a-z0-9_.\s-]+?)(?:\s+(?:among|in|of|from|whose)\b|$)/);
+    const targetPhrase = distinctTarget ? distinctTarget[1] : text;
+
+    if (/\bagents?\b|\bagent_id\b/.test(targetPhrase)) {
       return windowMins === 90 ? 'f.agents_90m' : `__unknown__:agents_${windowMins}m`;
     }
-    if (/\bdevices?\b|\bdevice_id\b/.test(text)) {
-      return windowMins === 60 ? 'f.devices_60m' : `__unknown__:devices_${windowMins}m`;
-    }
-    if (/\b(?:customers?|people|customer\.id)\b/.test(text)) {
+    if (/\b(?:customers?|people|customer\.id)\b/.test(targetPhrase)) {
       return windowMins === 60 ? 'f.dev_people_60m' : `__unknown__:dev_people_${windowMins}m`;
     }
-    if (/\b(?:senders?|payers?|accounts?|account_id)\b/.test(text) && /\bpayee\b|\bcounterparty\b/.test(text)) {
+    if (/\bdevices?\b|\bdevice_id\b/.test(targetPhrase)) {
+      return windowMins === 60 ? 'f.devices_60m' : `__unknown__:devices_${windowMins}m`;
+    }
+    if (/\b(?:senders?|payers?|accounts?|account_id)\b/.test(targetPhrase) && /\bpayee\b|\bcounterparty\b/.test(text)) {
       if (windowMins === 15) return 'f.senders_15m';
       if (windowMins === 30) return 'f.cp_senders_30m';
       if (windowMins === 60) {
@@ -477,8 +480,12 @@ function resolveFactPhrase(phraseRaw, strings, descriptors) {
 
   // 6. Count features with windows
   if (windowMins !== null) {
-    if (/\bfailed\s+log[\s-]?ins?\b|\bfailed\s+to\s+log\s+in\b|\bsuccess\s+equals\s+false\b/.test(text)) {
-      if (/\bsame\s+device\b|\bfrom\s+this\s+device\b|\bon\s+the\s+same\s+device\b/.test(text)) {
+    if (
+      /\bfailed\s+log[\s-]?ins?\b|\bfailed\s+to\s+log\s+in\b|\bsuccess\s+(?:equals|is)\s+false\b|\blog[\s-]?ins?.*?\bfailed\b|\bdid\s+not\s+succeed\b/.test(
+        text
+      )
+    ) {
+      if (/\b(?:same|this)\s+device\b|\bfrom\s+this\s+device\b|\bon\s+(?:the\s+|this\s+)?device\b/.test(text)) {
         return windowMins === 30 ? 'f.dev_fail_30m' : `__unknown__:dev_fail_${windowMins}m`;
       }
       if (windowMins === 25) return 'f.failed_25m';
@@ -492,7 +499,7 @@ function resolveFactPhrase(phraseRaw, strings, descriptors) {
       return `__unknown__:out_count_${windowMins}m`;
     }
 
-    if (/\bsame\s+device\b/.test(text) && /\b10000\b/.test(text)) {
+    if (/\b(?:same|this)\s+device\b/.test(text) && /\b10000\b/.test(text)) {
       return windowMins === 60 ? 'f.dev_big_60m' : `__unknown__:dev_big_${windowMins}m`;
     }
 
