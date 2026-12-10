@@ -4,6 +4,7 @@ on:
     branches: [ development ]
   pull_request:
     branches: [ development ]
+  workflow_dispatch:
 
 jobs:
   build-test:
@@ -17,7 +18,19 @@ jobs:
           cache-dependency-path: |
             server/package-lock.json
             client/package-lock.json
-      - name: Install, Lint & Test Backend (MVC + Night Watch Engine)
+      - name: Install, Lint & Unit/Integration Tests (Backend)
         run: cd server && npm ci && npm run lint && npm test
+      - name: Run Problem Set Night 0 & Postman/Newman Suite
+        env:
+          POSTMAN_ENV_JSON: ${{ secrets.POSTMAN_ENV_JSON }}
+          FORCE_LOCAL_SERVER: "true"
+        run: cd server && npm run test:postman
+      - name: Upload Newman Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report-development
+          path: reports/
+          if-no-files-found: ignore
       - name: Install & Build Frontend (Vercel Vite Bundle)
         run: cd client && npm ci && npm run build

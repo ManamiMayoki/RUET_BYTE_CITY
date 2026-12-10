@@ -1,0 +1,628 @@
+{
+  "info": {
+    "_postman_id": "9f2a1d10-2026-4c00-8888-000000000001",
+    "name": "Byte City Night Watch — Complete API & Edge Case Suite",
+    "description": "Tests GET /health, Night_Watch_Night_0.json (P-03), 7-step decision pipeline, bank mechanics (holds, freezes, internal credits, confirmed fraud), out-of-order gap timeout (STALE_SEQ), idempotency (PAYLOAD_MISMATCH), 400 validation errors, 422 compilation failures, and full REST CRUD (/api/rulesets, /api/sessions, /api/scenarios).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.get('runId') && !pm.collectionVariables.get('runId')) {",
+          "  pm.collectionVariables.set('runId', Date.now().toString().slice(-6));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health & Problem Set Night 0 (P-03)",
+      "item": [
+        {
+          "name": "GET /health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body is {status: ok}', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j).to.deep.equal({ status: 'ok' });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "GET /api/health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Engine status ok', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.status).to.eql('ok');",
+                  "  pm.expect(j.activeSessions).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "GET /api/night0 (Problem Set JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Night is P-03 with 7 deliveries', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.night).to.eql('P-03');",
+                  "  pm.expect(j.deliveries).to.have.lengthOf(7);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/night0"
+          }
+        },
+        {
+          "name": "POST /api/night0/run (OOO Wave [4,3] Full Verification)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('All 7 deliveries & all checks pass 100%', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.passed).to.eql(true);",
+                  "  pm.expect(j.passedDeliveries).to.eql(7);",
+                  "  pm.expect(j.passedChecks).to.eql(j.totalChecks);",
+                  "  const seq6 = j.deliveries[5].actualBody;",
+                  "  pm.expect(seq6.decision).to.eql('HOLD');",
+                  "  pm.expect(seq6.matched_rules).to.deep.eql(['R-ATO-03']);",
+                  "  pm.expect(seq6.balance_after).to.eql(65000);",
+                  "  pm.expect(seq6.facts).to.deep.eql({",
+                  "    'f.mins_since_sim_swap': 15,",
+                  "    'counterparty.is_new': true,",
+                  "    'f.out_count_10m': 0,",
+                  "    'f.failed_logins_45m': 2",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"oooStaggerMs\": 15 }" },
+            "url": "{{baseUrl}}/api/night0/run"
+          }
+        },
+        {
+          "name": "POST /decide Night 0 seq 1 (SESSION_START R-1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ACK', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.deep.eql({ decision: 'ACK', reason_codes: ['NONE'], matched_rules: [], actions: [] });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"session_id\": \"S-PM-N0-{{runId}}\",\n  \"seq\": 1,\n  \"received_at\": \"2026-12-10T22:30:00+06:00\",\n  \"ts\": \"2026-12-10T22:30:00+06:00\",\n  \"type\": \"SESSION_START\",\n  \"config\": {\n    \"night_start\": \"2026-12-10T22:30:00+06:00\",\n    \"night_end\": \"2026-12-11T04:00:00+06:00\",\n    \"hold_capacity_per_hour\": 5,\n    \"gap_timeout_ms\": 1500,\n    \"accounts\": [{ \"account_id\": \"A-113\", \"customer_id\": \"C-113\", \"balance\": 80000 }],\n    \"rules\": {\n      \"version\": \"R-1\",\n      \"default\": { \"decision\": \"APPROVE\", \"reason\": \"NONE\" },\n      \"rules\": [{\n        \"id\": \"R-ATO-02\",\n        \"priority\": 10,\n        \"enabled\": true,\n        \"text\": \"If the customer's SIM was swapped 60 minutes ago or less, and it's a transfer to a payee they have never paid before, and on top of both of those either the amount is 50000 Taka or more or the account has already sent 1 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 10 minutes before this one, then decline it as an account takeover, freeze the account, and don't check any further rules.\"\n      }]\n    }\n  }\n}"
+            },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "POST /decide Night 0 seq 2 (LOGIN failed)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().decision).to.eql('ACK'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-N0-{{runId}}\",\n  \"seq\": 2,\n  \"received_at\": \"2026-12-10T22:40:02+06:00\",\n  \"ts\": \"2026-12-10T22:40:00+06:00\",\n  \"type\": \"LOGIN\",\n  \"customer\": { \"id\": \"C-113\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"avg_monthly_out\": 30000, \"home_geo\": \"Rajshahi\", \"account_age_days\": 1460, \"last_active_days\": 1 },\n  \"device_id\": \"D-ff02\",\n  \"geo\": \"Dhaka\",\n  \"success\": false\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "POST /decide Night 0 seq 3 (LOGIN failed)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().decision).to.eql('ACK'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-N0-{{runId}}\",\n  \"seq\": 3,\n  \"received_at\": \"2026-12-10T23:06:10+06:00\",\n  \"ts\": \"2026-12-10T23:03:00+06:00\",\n  \"type\": \"LOGIN\",\n  \"customer\": { \"id\": \"C-113\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"avg_monthly_out\": 30000, \"home_geo\": \"Rajshahi\", \"account_age_days\": 1460, \"last_active_days\": 1 },\n  \"device_id\": \"D-ff02\",\n  \"geo\": \"Dhaka\",\n  \"success\": false\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "POST /decide Night 0 seq 4 (SIM_SWAP)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().decision).to.eql('ACK'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-N0-{{runId}}\",\n  \"seq\": 4,\n  \"received_at\": \"2026-12-10T23:05:04+06:00\",\n  \"ts\": \"2026-12-10T23:05:00+06:00\",\n  \"type\": \"SIM_SWAP\",\n  \"customer\": { \"id\": \"C-113\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"avg_monthly_out\": 30000, \"home_geo\": \"Rajshahi\", \"account_age_days\": 1460, \"last_active_days\": 1 }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "POST /decide Night 0 seq 5 (RULES_UPDATE R-2)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().decision).to.eql('ACK'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-N0-{{runId}}\",\n  \"seq\": 5,\n  \"received_at\": \"2026-12-10T23:10:00+06:00\",\n  \"ts\": \"2026-12-10T23:10:00+06:00\",\n  \"type\": \"RULES_UPDATE\",\n  \"rules\": {\n    \"version\": \"R-2\",\n    \"default\": { \"decision\": \"APPROVE\", \"reason\": \"NONE\" },\n    \"rules\": [\n      {\n        \"id\": \"R-ATO-02\",\n        \"priority\": 10,\n        \"enabled\": true,\n        \"text\": \"Decline it as an account takeover and freeze the account when three things come together: the customer's latest SIM swap was 60 minutes ago or less, it's a transfer to a payee this customer has never paid before, and either the amount is at least 50000 Taka or this account already made at least 1 outgoing payment (a transfer, MFS cash-out, card payment or bill payment) in the 10 minutes before this one. Once that matches, don't check any further rules.\"\n      },\n      {\n        \"id\": \"R-ATO-03\",\n        \"priority\": 20,\n        \"enabled\": true,\n        \"text\": \"If the customer has failed to log in 2 or more times in the 45 minutes before this event, and their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest.\"\n      }\n    ]\n  }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "POST /decide Night 0 seq 6 (TRANSFER -> HOLD + facts)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 HOLD with exact Night 0 facts & balance_after', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.decision).to.eql('HOLD');",
+                  "  pm.expect(j.reason_codes).to.deep.eql(['ACCOUNT_TAKEOVER']);",
+                  "  pm.expect(j.matched_rules).to.deep.eql(['R-ATO-03']);",
+                  "  pm.expect(j.actions).to.deep.eql([]);",
+                  "  pm.expect(j.balance_after).to.eql(65000);",
+                  "  pm.expect(j.facts).to.deep.eql({",
+                  "    'f.mins_since_sim_swap': 15,",
+                  "    'counterparty.is_new': true,",
+                  "    'f.out_count_10m': 0,",
+                  "    'f.failed_logins_45m': 2",
+                  "  });",
+                  "  pm.expect(j.explanation).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-N0-{{runId}}\",\n  \"seq\": 6,\n  \"received_at\": \"2026-12-10T23:20:03+06:00\",\n  \"ts\": \"2026-12-10T23:20:00+06:00\",\n  \"type\": \"TRANSFER\",\n  \"customer\": { \"id\": \"C-113\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"avg_monthly_out\": 30000, \"home_geo\": \"Rajshahi\", \"account_age_days\": 1460, \"last_active_days\": 1 },\n  \"account_id\": \"A-113\",\n  \"rail\": \"NPSB\",\n  \"device_id\": \"D-ff02\",\n  \"geo\": \"Dhaka\",\n  \"counterparty\": { \"account_id\": \"X-771\", \"bank\": \"Eastern Bank\", \"name\": \"Rakib Traders\", \"first_seen\": null },\n  \"amount\": 15000,\n  \"memo\": \"invest bonus\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "POST /decide Night 0 seq 7 (SESSION_END)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().decision).to.eql('ACK'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-N0-{{runId}}\",\n  \"seq\": 7,\n  \"received_at\": \"2026-12-10T23:30:00+06:00\",\n  \"ts\": \"2026-12-10T23:30:00+06:00\",\n  \"type\": \"SESSION_END\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Bank Mechanics & 7-Step Pipeline",
+      "item": [
+        {
+          "name": "seq 1 - SESSION_START (Pipeline Night)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 1,\n  \"type\": \"SESSION_START\",\n  \"ts\": \"2026-12-10T22:00:00+06:00\",\n  \"received_at\": \"2026-12-10T22:00:00+06:00\",\n  \"config\": {\n    \"night_start\": \"2026-12-10T22:00:00+06:00\",\n    \"night_end\": \"2026-12-11T04:00:00+06:00\",\n    \"hold_capacity_per_hour\": 1,\n    \"gap_timeout_ms\": 1500,\n    \"accounts\": [\n      { \"account_id\": \"A-1\", \"customer_id\": \"C-1\", \"balance\": 50000 },\n      { \"account_id\": \"A-2\", \"customer_id\": \"C-2\", \"balance\": 10000 },\n      { \"account_id\": \"A-3\", \"customer_id\": \"C-3\", \"balance\": 20000 }\n    ],\n    \"rules\": {\n      \"version\": \"R-PIPE\",\n      \"default\": { \"decision\": \"APPROVE\", \"reason\": \"NONE\" },\n      \"rules\": [\n        {\n          \"id\": \"R-CONF-FRAUD\",\n          \"priority\": 5,\n          \"enabled\": true,\n          \"text\": \"If the payee has been confirmed as a fraudster, then decline it as mule activity, and don't check any further rules.\"\n        },\n        {\n          \"id\": \"R-HOLD-MFS\",\n          \"priority\": 10,\n          \"enabled\": true,\n          \"text\": \"If it's an MFS cash-out, then hold it for the analysts as mule activity, and keep checking the rest.\"\n        },\n        {\n          \"id\": \"R-FREEZE-CARD\",\n          \"priority\": 20,\n          \"enabled\": true,\n          \"text\": \"If the amount is 30000 Taka or more, then decline it as card testing, freeze the account, and don't check any further rules.\"\n        }\n      ]\n    }\n  }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 2 - TRANSFER INTERNAL (APPROVE -> credits A-2)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('APPROVE & balance_after 45000', () => { pm.response.to.have.status(200); const j = pm.response.json(); pm.expect(j.decision).to.eql('APPROVE'); pm.expect(j.balance_after).to.eql(45000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 2,\n  \"type\": \"TRANSFER\",\n  \"ts\": \"2026-12-10T22:05:00+06:00\",\n  \"received_at\": \"2026-12-10T22:05:01+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 5000,\n  \"rail\": \"INTERNAL\",\n  \"device_id\": \"D-1\",\n  \"geo\": \"Dhaka\",\n  \"counterparty\": { \"account_id\": \"A-2\", \"bank\": \"Byte City Bank\", \"name\": \"User 2\", \"first_seen\": null },\n  \"memo\": null\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 3 - MFS_CASHOUT (HOLD -> uses 1/1 capacity)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HOLD & balance_after 40000', () => { const j = pm.response.json(); pm.expect(j.decision).to.eql('HOLD'); pm.expect(j.balance_after).to.eql(40000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 3,\n  \"type\": \"MFS_CASHOUT\",\n  \"ts\": \"2026-12-10T22:10:00+06:00\",\n  \"received_at\": \"2026-12-10T22:10:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 5000,\n  \"agent_id\": \"AG-1\",\n  \"geo\": \"Dhaka\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 4 - ANALYST_VERDICT FRAUD on seq 3 (releases 5000, capacity stays used)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => pm.expect(pm.response.json().decision).to.eql('ACK'));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 4,\n  \"type\": \"ANALYST_VERDICT\",\n  \"ts\": \"2026-12-10T22:12:00+06:00\",\n  \"received_at\": \"2026-12-10T22:12:00+06:00\",\n  \"ref_seq\": 3,\n  \"verdict\": \"FRAUD\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 5 - MFS_CASHOUT same hour (HOLD_CAPACITY_EXCEEDED -> APPROVE)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HOLD_CAPACITY_EXCEEDED', () => { const j = pm.response.json(); pm.expect(j.decision).to.eql('APPROVE'); pm.expect(j.reason_codes).to.deep.eql(['HOLD_CAPACITY_EXCEEDED']); pm.expect(j.matched_rules).to.deep.eql(['R-HOLD-MFS']); pm.expect(j.balance_after).to.eql(40000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 5,\n  \"type\": \"MFS_CASHOUT\",\n  \"ts\": \"2026-12-10T22:15:00+06:00\",\n  \"received_at\": \"2026-12-10T22:15:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 5000,\n  \"agent_id\": \"AG-1\",\n  \"geo\": \"Dhaka\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 6 - BILL_PAY 45000 (INSUFFICIENT_FUNDS)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('INSUFFICIENT_FUNDS', () => { const j = pm.response.json(); pm.expect(j.decision).to.eql('DECLINE'); pm.expect(j.reason_codes).to.deep.eql(['INSUFFICIENT_FUNDS']); pm.expect(j.balance_after).to.eql(40000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 6,\n  \"type\": \"BILL_PAY\",\n  \"ts\": \"2026-12-10T22:20:00+06:00\",\n  \"received_at\": \"2026-12-10T22:20:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 45000,\n  \"biller_category\": \"ELECTRICITY\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 7 - CARD_TXN 35000 (DECLINE + FREEZE)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('DECLINE + FREEZE A-1', () => { const j = pm.response.json(); pm.expect(j.decision).to.eql('DECLINE'); pm.expect(j.actions).to.deep.eql([{ type: 'FREEZE', account_id: 'A-1' }]); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 7,\n  \"type\": \"CARD_TXN\",\n  \"ts\": \"2026-12-10T22:25:00+06:00\",\n  \"received_at\": \"2026-12-10T22:25:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 35000,\n  \"card_id\": \"CARD-1\",\n  \"merchant\": { \"id\": \"M-1\", \"category\": \"ELECTRONICS\", \"country\": \"BD\" },\n  \"entry_mode\": \"ONLINE\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 8 - BILL_PAY on frozen A-1 (ACCOUNT_FROZEN)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('ACCOUNT_FROZEN', () => { const j = pm.response.json(); pm.expect(j.decision).to.eql('DECLINE'); pm.expect(j.reason_codes).to.deep.eql(['ACCOUNT_FROZEN']); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 8,\n  \"type\": \"BILL_PAY\",\n  \"ts\": \"2026-12-10T22:30:00+06:00\",\n  \"received_at\": \"2026-12-10T22:30:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 100,\n  \"biller_category\": \"GAS\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 9 - SALARY_CREDIT on frozen A-1 (credits anyway!)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Money-in APPROVE -> 50000', () => { const j = pm.response.json(); pm.expect(j.decision).to.eql('APPROVE'); pm.expect(j.balance_after).to.eql(50000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 9,\n  \"type\": \"SALARY_CREDIT\",\n  \"ts\": \"2026-12-10T22:35:00+06:00\",\n  \"received_at\": \"2026-12-10T22:35:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 10000,\n  \"source\": \"Pubali Tech\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 10 - ANALYST_VERDICT FRAUD on seq 2 (marks A-2 confirmed_fraud)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => pm.expect(pm.response.json().decision).to.eql('ACK'));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 10,\n  \"type\": \"ANALYST_VERDICT\",\n  \"ts\": \"2026-12-10T22:40:00+06:00\",\n  \"received_at\": \"2026-12-10T22:40:00+06:00\",\n  \"ref_seq\": 2,\n  \"verdict\": \"FRAUD\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 11 - TRANSFER A-3 -> A-2 (counterparty.confirmed_fraud === true -> DECLINE)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Confirmed fraud payee triggers DECLINE MULE_ACTIVITY', () => { pm.response.to.have.status(200); const j = pm.response.json(); pm.expect(j.decision).to.eql('DECLINE'); pm.expect(j.reason_codes).to.deep.eql(['MULE_ACTIVITY']); pm.expect(j.matched_rules).to.deep.eql(['R-CONF-FRAUD']); pm.expect(j.facts['counterparty.confirmed_fraud']).to.eql(true); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 11,\n  \"type\": \"TRANSFER\",\n  \"ts\": \"2026-12-10T22:42:00+06:00\",\n  \"received_at\": \"2026-12-10T22:42:00+06:00\",\n  \"customer\": { \"id\": \"C-3\", \"segment\": \"SALARIED\", \"age_band\": \"26-35\", \"account_age_days\": 365, \"last_active_days\": 2, \"avg_monthly_out\": 20000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-3\",\n  \"amount\": 1000,\n  \"rail\": \"INTERNAL\",\n  \"device_id\": \"D-3\",\n  \"geo\": \"Dhaka\",\n  \"counterparty\": { \"account_id\": \"A-2\", \"bank\": \"Byte City Bank\", \"name\": \"User 2\", \"first_seen\": \"2026-12-01\" },\n  \"memo\": null\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 12 - SESSION_END",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => pm.expect(pm.response.json().decision).to.eql('ACK'));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-PIPE-{{runId}}\",\n  \"seq\": 12,\n  \"type\": \"SESSION_END\",\n  \"ts\": \"2026-12-10T22:45:00+06:00\",\n  \"received_at\": \"2026-12-10T22:45:00+06:00\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Out-of-Order Gap, STALE_SEQ, Idempotency & 422",
+      "item": [
+        {
+          "name": "SESSION_START (S-PM-OOO, gap_timeout_ms=100)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 ACK', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 1,\n  \"type\": \"SESSION_START\",\n  \"ts\": \"2026-12-10T22:00:00+06:00\",\n  \"received_at\": \"2026-12-10T22:00:00+06:00\",\n  \"config\": {\n    \"night_start\": \"2026-12-10T22:00:00+06:00\",\n    \"night_end\": \"2026-12-11T04:00:00+06:00\",\n    \"hold_capacity_per_hour\": 5,\n    \"gap_timeout_ms\": 100,\n    \"accounts\": [{ \"account_id\": \"A-1\", \"customer_id\": \"C-1\", \"balance\": 30000 }],\n    \"rules\": { \"version\": \"R-1\", \"default\": { \"decision\": \"APPROVE\", \"reason\": \"NONE\" }, \"rules\": [] }\n  }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 3 arrives without seq 2 (waits gap_timeout_ms=100ms, returns 200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 APPROVE after gap skip', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().balance_after).to.eql(28000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 3,\n  \"type\": \"BILL_PAY\",\n  \"ts\": \"2026-12-10T22:05:00+06:00\",\n  \"received_at\": \"2026-12-10T22:05:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"GENERAL\", \"age_band\": \"26-35\", \"account_age_days\": 100, \"last_active_days\": 1, \"avg_monthly_out\": 10000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 2000,\n  \"biller_category\": \"GAS\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "Late seq 2 arrives -> 409 STALE_SEQ",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 STALE_SEQ', () => { pm.response.to.have.status(409); pm.expect(pm.response.json()).to.deep.eql({ error: 'STALE_SEQ' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 2,\n  \"type\": \"SIM_SWAP\",\n  \"ts\": \"2026-12-10T22:02:00+06:00\",\n  \"received_at\": \"2026-12-10T22:09:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"GENERAL\", \"age_band\": \"26-35\", \"account_age_days\": 100, \"last_active_days\": 1, \"avg_monthly_out\": 10000, \"home_geo\": \"Dhaka\" }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "Duplicate seq 3 (reordered keys) -> 200 exact idempotent response",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 idempotent replay', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().balance_after).to.eql(28000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"biller_category\": \"GAS\",\n  \"amount\": 2000,\n  \"account_id\": \"A-1\",\n  \"type\": \"BILL_PAY\",\n  \"seq\": 3,\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"ts\": \"2026-12-10T22:05:00+06:00\",\n  \"received_at\": \"2026-12-10T22:05:00+06:00\",\n  \"customer\": { \"home_geo\": \"Dhaka\", \"avg_monthly_out\": 10000, \"last_active_days\": 1, \"account_age_days\": 100, \"age_band\": \"26-35\", \"segment\": \"GENERAL\", \"id\": \"C-1\" }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 3 modified amount -> 409 PAYLOAD_MISMATCH",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 PAYLOAD_MISMATCH', () => { pm.response.to.have.status(409); pm.expect(pm.response.json()).to.deep.eql({ error: 'PAYLOAD_MISMATCH' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 3,\n  \"type\": \"BILL_PAY\",\n  \"ts\": \"2026-12-10T22:05:00+06:00\",\n  \"received_at\": \"2026-12-10T22:05:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"GENERAL\", \"age_band\": \"26-35\", \"account_age_days\": 100, \"last_active_days\": 1, \"avg_monthly_out\": 10000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": 9999,\n  \"biller_category\": \"GAS\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "seq 4 RULES_UPDATE invalid English -> 422 COMPILATION_FAILED",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 COMPILATION_FAILED', () => { pm.response.to.have.status(422); pm.expect(pm.response.json()).to.deep.eql({ error: 'COMPILATION_FAILED' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 4,\n  \"type\": \"RULES_UPDATE\",\n  \"ts\": \"2026-12-10T22:10:00+06:00\",\n  \"received_at\": \"2026-12-10T22:10:00+06:00\",\n  \"rules\": {\n    \"version\": \"R-BAD\",\n    \"default\": { \"decision\": \"APPROVE\", \"reason\": \"NONE\" },\n    \"rules\": [{ \"id\": \"R-X\", \"priority\": 1, \"enabled\": true, \"text\": \"Block anything suspicious.\" }]\n  }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "Duplicate seq 4 failed RULES_UPDATE -> same 422 COMPILATION_FAILED",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 duplicate replay', () => { pm.response.to.have.status(422); pm.expect(pm.response.json()).to.deep.eql({ error: 'COMPILATION_FAILED' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 4,\n  \"type\": \"RULES_UPDATE\",\n  \"ts\": \"2026-12-10T22:10:00+06:00\",\n  \"received_at\": \"2026-12-10T22:10:00+06:00\",\n  \"rules\": {\n    \"version\": \"R-BAD\",\n    \"default\": { \"decision\": \"APPROVE\", \"reason\": \"NONE\" },\n    \"rules\": [{ \"id\": \"R-X\", \"priority\": 1, \"enabled\": true, \"text\": \"Block anything suspicious.\" }]\n  }\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Validation Errors (400)",
+      "item": [
+        {
+          "name": "400 MALFORMED_JSON (broken syntax)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 MALFORMED_JSON', () => { pm.response.to.have.status(400); pm.expect(pm.response.json()).to.deep.eql({ error: 'MALFORMED_JSON' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"session_id\": \"broken" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "400 MALFORMED_JSON (JSON array)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 MALFORMED_JSON', () => { pm.response.to.have.status(400); pm.expect(pm.response.json()).to.deep.eql({ error: 'MALFORMED_JSON' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "[1, 2, 3]" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "400 UNKNOWN_TYPE",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 UNKNOWN_TYPE', () => { pm.response.to.have.status(400); pm.expect(pm.response.json()).to.deep.eql({ error: 'UNKNOWN_TYPE' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 99,\n  \"type\": \"CRYPTO_SWAP\",\n  \"ts\": \"2026-12-10T22:20:00+06:00\",\n  \"received_at\": \"2026-12-10T22:20:00+06:00\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "400 UNKNOWN_SESSION",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 UNKNOWN_SESSION', () => { pm.response.to.have.status(400); pm.expect(pm.response.json()).to.deep.eql({ error: 'UNKNOWN_SESSION' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-DOES-NOT-EXIST-{{runId}}\",\n  \"seq\": 2,\n  \"type\": \"SESSION_END\",\n  \"ts\": \"2026-12-10T22:20:00+06:00\",\n  \"received_at\": \"2026-12-10T22:20:00+06:00\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "400 MISSING_FIELD (missing amount)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 MISSING_FIELD', () => { pm.response.to.have.status(400); pm.expect(pm.response.json()).to.deep.eql({ error: 'MISSING_FIELD' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 5,\n  \"type\": \"BILL_PAY\",\n  \"ts\": \"2026-12-10T22:20:00+06:00\",\n  \"received_at\": \"2026-12-10T22:20:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"GENERAL\", \"age_band\": \"26-35\", \"account_age_days\": 100, \"last_active_days\": 1, \"avg_monthly_out\": 10000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"biller_category\": \"GAS\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "400 INVALID_FIELD (negative amount)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 INVALID_FIELD', () => { pm.response.to.have.status(400); pm.expect(pm.response.json()).to.deep.eql({ error: 'INVALID_FIELD' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 5,\n  \"type\": \"BILL_PAY\",\n  \"ts\": \"2026-12-10T22:20:00+06:00\",\n  \"received_at\": \"2026-12-10T22:20:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"GENERAL\", \"age_band\": \"26-35\", \"account_age_days\": 100, \"last_active_days\": 1, \"avg_monthly_out\": 10000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-1\",\n  \"amount\": -100,\n  \"biller_category\": \"GAS\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        },
+        {
+          "name": "400 UNKNOWN_ACCOUNT",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 UNKNOWN_ACCOUNT', () => { pm.response.to.have.status(400); pm.expect(pm.response.json()).to.deep.eql({ error: 'UNKNOWN_ACCOUNT' }); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-OOO-{{runId}}\",\n  \"seq\": 5,\n  \"type\": \"BILL_PAY\",\n  \"ts\": \"2026-12-10T22:20:00+06:00\",\n  \"received_at\": \"2026-12-10T22:20:00+06:00\",\n  \"customer\": { \"id\": \"C-1\", \"segment\": \"GENERAL\", \"age_band\": \"26-35\", \"account_age_days\": 100, \"last_active_days\": 1, \"avg_monthly_out\": 10000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-NOT-IN-CONFIG\",\n  \"amount\": 500,\n  \"biller_category\": \"GAS\"\n}" },
+            "url": "{{baseUrl}}/decide"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Full REST CRUD (Rulesets, Sessions, Scenarios)",
+      "item": [
+        {
+          "name": "GET /api/keywords",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 keywords catalog', () => { pm.response.to.have.status(200); const j = pm.response.json(); pm.expect(j.features).to.be.an('array').with.lengthOf(49); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/keywords" }
+        },
+        {
+          "name": "POST /api/rulesets/compile",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 compiled AST', () => { pm.response.to.have.status(200); const j = pm.response.json(); pm.expect(j.valid).to.eql(true); pm.expect(j.compiledRule.when.fact).to.eql('counterparty.confirmed_fraud'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"id\": \"R-TEST\",\n  \"text\": \"If the payee has been confirmed as a fraudster, then decline it as mule activity, freeze the account, and don't check any further rules.\"\n}" },
+            "url": "{{baseUrl}}/api/rulesets/compile"
+          }
+        },
+        {
+          "name": "POST /api/rulesets (Create)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => { pm.response.to.have.status(201); const j = pm.response.json(); pm.collectionVariables.set('crudRulesetId', j.id); pm.expect(j.name).to.eql('PM Ruleset'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"PM Ruleset\",\n  \"version\": \"R-PM-1\",\n  \"default\": { \"decision\": \"APPROVE\", \"reason\": \"NONE\" },\n  \"rules\": [{ \"id\": \"R-PM\", \"priority\": 10, \"enabled\": true, \"text\": \"If the amount is 20000 Taka or more, then hold it for the analysts as card testing, and keep checking the rest.\" }]\n}" },
+            "url": "{{baseUrl}}/api/rulesets"
+          }
+        },
+        {
+          "name": "GET /api/rulesets/:id (Read)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Found', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/rulesets/{{crudRulesetId}}" }
+        },
+        {
+          "name": "PATCH /api/rulesets/:id (Update)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Updated', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().version).to.eql('R-PM-2'); });"] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"version\": \"R-PM-2\" }" },
+            "url": "{{baseUrl}}/api/rulesets/{{crudRulesetId}}"
+          }
+        },
+        {
+          "name": "DELETE /api/rulesets/:id (Delete)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Deleted', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/rulesets/{{crudRulesetId}}" }
+        },
+        {
+          "name": "POST /api/sessions (Create)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => { pm.response.to.have.status(201); const j = pm.response.json(); pm.collectionVariables.set('crudSessionId', j.session.session_id); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"S-PM-CRUD-{{runId}}\",\n  \"label\": \"Postman CRUD Session\",\n  \"accounts\": [{ \"account_id\": \"A-88\", \"customer_id\": \"C-88\", \"balance\": 25000 }]\n}" },
+            "url": "{{baseUrl}}/api/sessions"
+          }
+        },
+        {
+          "name": "POST /api/sessions/:id/events (Dispatch)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Dispatched', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().response.balance_after).to.eql(24000); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"type\": \"BILL_PAY\",\n  \"customer\": { \"id\": \"C-88\", \"segment\": \"GENERAL\", \"age_band\": \"26-35\", \"account_age_days\": 200, \"last_active_days\": 1, \"avg_monthly_out\": 5000, \"home_geo\": \"Dhaka\" },\n  \"account_id\": \"A-88\",\n  \"amount\": 1000,\n  \"biller_category\": \"WATER\"\n}" },
+            "url": "{{baseUrl}}/api/sessions/{{crudSessionId}}/events"
+          }
+        },
+        {
+          "name": "PATCH /api/sessions/:id (Update)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Updated', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().label).to.eql('Renamed Session'); });"] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"label\": \"Renamed Session\" }" },
+            "url": "{{baseUrl}}/api/sessions/{{crudSessionId}}"
+          }
+        },
+        {
+          "name": "DELETE /api/sessions/:id (Delete)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Deleted', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/sessions/{{crudSessionId}}" }
+        },
+        {
+          "name": "POST /api/scenarios (Create)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => { pm.response.to.have.status(201); pm.collectionVariables.set('crudScenarioId', pm.response.json().id); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"PM Smoke Scenario\",\n  \"night\": \"PM-01\",\n  \"deliveries\": []\n}" },
+            "url": "{{baseUrl}}/api/scenarios"
+          }
+        },
+        {
+          "name": "PUT /api/scenarios/:id (Update)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Updated', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"PM Smoke Scenario Updated\",\n  \"night\": \"PM-01\",\n  \"deliveries\": []\n}" },
+            "url": "{{baseUrl}}/api/scenarios/{{crudScenarioId}}"
+          }
+        },
+        {
+          "name": "DELETE /api/scenarios/:id (Delete)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 Deleted', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/scenarios/{{crudScenarioId}}" }
+        }
+      ]
+    }
+  ]
+}

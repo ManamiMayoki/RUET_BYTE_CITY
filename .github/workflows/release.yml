@@ -4,6 +4,7 @@ on:
     branches: [ release ]
   pull_request:
     branches: [ release ]
+  workflow_dispatch:
 
 jobs:
   verify-release:
@@ -19,6 +20,11 @@ jobs:
             client/package-lock.json
       - name: Backend Lint & Test Suite
         run: cd server && npm ci && npm run lint && npm test
+      - name: Run Problem Set Night 0 & Postman/Newman Staging Suite
+        env:
+          POSTMAN_ENV_JSON: ${{ secrets.POSTMAN_ENV_JSON }}
+          FORCE_LOCAL_SERVER: "true"
+        run: cd server && npm run test:postman
       - name: Production Server & Night 0 Smoke Verification
         run: |
           cd server
@@ -33,5 +39,12 @@ jobs:
           done
           curl -fsS http://127.0.0.1:5055/health
           curl -fsS -X POST http://127.0.0.1:5055/api/night0/run | grep -q '"passed":true'
+      - name: Upload Newman Staging Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report-release
+          path: reports/
+          if-no-files-found: ignore
       - name: Frontend Production Build Check (Vercel-ready)
         run: cd client && npm ci && npm run build && test -f dist/index.html
