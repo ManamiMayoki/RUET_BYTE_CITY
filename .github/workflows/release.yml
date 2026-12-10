@@ -1,0 +1,16 @@
+name: Release Staging & Verification
+on:
+  push:
+    branches: [ release ]
+  pull_request:
+    branches: [ release ]
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: cd server && npm ci && npm test --if-present
+      - run: cd client && npm ci && npm run build
