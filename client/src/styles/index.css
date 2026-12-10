@@ -554,32 +554,26 @@ th {
   }
 }
 
-.nw-scene-banner {
-  position: relative;
-  height: 112px;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  border: 1px solid rgba(236, 72, 153, 0.25);
-  background: radial-gradient(circle at 50% 65%, rgba(236, 72, 153, 0.16), rgba(11, 15, 26, 0.94) 70%);
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
 }
 
-.nw-scene-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.guide-step {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
 }
 
-.nw-scene-overlay {
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  padding: 12px 18px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgba(8, 11, 20, 0.72) 0%, rgba(8, 11, 20, 0.15) 50%, rgba(8, 11, 20, 0.72) 100%);
+.guide-step-num {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-pink);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
 }
 
 .lang-toggle {
